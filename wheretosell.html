@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TibiaScape: Where to Sell (Final)</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d; --accent: #58a6ff;
+    --text: #c9d1d9; --text-muted: #8b949e; --good: #238636; --header-bg: #21262d; --warn: #da3633; --gold: #ffd700;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; line-height: 1.5; overflow: hidden; }
+  .layout { display: flex; height: 100vh; width: 100vw; }
+
+  /* Library Side (Left) */
+  .library { flex: 1; overflow-y: auto; padding: 20px; border-right: 1px solid var(--border); }
+  .search-container { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-bottom: 20px; }
+  #searchInput { width: 100%; background: var(--card); border: 1px solid var(--border); color: white; padding: 12px; border-radius: 8px; outline: none; box-sizing: border-box; }
+  
+  .group-section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+  .group-header { background: var(--header-bg); padding: 12px 15px; color: var(--accent); font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; }
+  .collapsed .table-content { display: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 10px; border-bottom: 1px solid var(--border); }
+  .btn-add { background: var(--good); border: none; color: white; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+
+  /* Calculator Side (Right) */
+  .calculator { width: 380px; background: var(--header-bg); display: flex; flex-direction: column; }
+  .calc-header { padding: 20px; border-bottom: 2px solid var(--accent); background: #1b2129; }
+  .calc-header h2 { margin: 0; font-size: 18px; color: var(--accent); }
+  .total-display { font-size: 24px; font-weight: bold; color: var(--gold); margin-top: 10px; }
+  
+  .bag-list { flex: 1; overflow-y: auto; padding: 10px; }
+  .bag-item { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  
+  .item-info { flex-grow: 1; }
+  .item-name { font-weight: 600; font-size: 14px; display: block; }
+  .item-sub { font-size: 11px; color: var(--text-muted); }
+  
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .btn-small { background: #30363d; border: 1px solid var(--border); color: white; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+  .qty { min-width: 20px; text-align: center; font-weight: bold; color: var(--accent); }
+
+  .calc-footer { padding: 20px; border-top: 1px solid var(--border); }
+  .btn-reset { width: 100%; background: var(--warn); color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    .calculator { width: 100%; height: 45%; border-left: none; border-top: 2px solid var(--accent); }
+    .library { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <div class="library">
+    <div class="search-container">
+      <h1>Where to Sell</h1>
+      <input type="text" id="searchInput" placeholder="Search items (e.g. 'Armor', 'Shield', 'Necklace')..." oninput="renderLibrary()">
+    </div>
+    <div id="libraryContent"></div>
+  </div>
+
+  <div class="calculator">
+    <div class="calc-header">
+      <h2>Loot Bag</h2>
+      <div id="itemCount" style="font-size: 12px; color: var(--text-muted);">0 items selected</div>
+      <div class="total-display"><span id="totalGold">0</span> <small style="font-size:14px">gp</small></div>
+    </div>
+    <div class="bag-list" id="bagList">
+      <div style="text-align: center; color: var(--text-muted); margin-top: 50px;">Bag is empty</div>
+    </div>
+    <div class="calc-footer">
+      <button class="btn-reset" onclick="resetBag()">Reset Calculator</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let LOOT_BAG = {}; 
+let EXPANDED = { "Green Djinn": true, "Rashid": true, "Blue Djinn": true };
+
+const DATA = [
+    // GREEN DJINN - YAMAN
+    {g:"Green Djinn", n:"Yaman", i:"blessed ankh", b:100}, {g:"Green Djinn", n:"Yaman", i:"dragon necklace", b:100},
+    {g:"Green Djinn", n:"Yaman", i:"dwarven ring", b:100}, {g:"Green Djinn", n:"Yaman", i:"energy ring", b:100},
+    {g:"Green Djinn", n:"Yaman", i:"glacial rod", b:6500}, {g:"Green Djinn", n:"Yaman", i:"life ring", b:50},
+    {g:"Green Djinn", n:"Yaman", i:"might ring", b:250}, {g:"Green Djinn", n:"Yaman", i:"moonlight rod", b:200},
+    {g:"Green Djinn", n:"Yaman", i:"muck rod", b:6000}, {g:"Green Djinn", n:"Yaman", i:"mysterious fetish", b:50},
+    {g:"Green Djinn", n:"Yaman", i:"protection amulet", b:100}, {g:"Green Djinn", n:"Yaman", i:"ring of healing (active)", b:100},
+    {g:"Green Djinn", n:"Yaman", i:"shapeshifter ring", b:8300}, {g:"Green Djinn", n:"Yaman", i:"silver amulet", b:50},
+    {g:"Green Djinn", n:"Yaman", i:"strange talisman", b:30}, {g:"Green Djinn", n:"Yaman", i:"time ring", b:100},
+    {g:"Green Djinn", n:"Yaman", i:"radiant time ring", b:2000}, {g:"Green Djinn", n:"Yaman", i:"glooth amulet", b:2000},
+    {g:"Green Djinn", n:"Yaman", i:"glooth cape", b:7000}, {g:"Green Djinn", n:"Yaman", i:"death ring", b:500},
+    {g:"Green Djinn", n:"Yaman", i:"ancient amulet", b:200}, {g:"Green Djinn", n:"Yaman", i:"badger boots", b:7500},
+    {g:"Green Djinn", n:"Yaman", i:"beetle necklace", b:1500}, {g:"Green Djinn", n:"Yaman", i:"crocodile boots", b:1000},
+    {g:"Green Djinn", n:"Yaman", i:"crystal ring", b:200}, {g:"Green Djinn", n:"Yaman", i:"crystal necklace", b:200},
+    {g:"Green Djinn", n:"Yaman", i:"fur boots", b:1500}, {g:"Green Djinn", n:"Yaman", i:"glacier amulet", b:2500},
+    {g:"Green Djinn", n:"Yaman", i:"glacier robe", b:10000}, {g:"Green Djinn", n:"Yaman", i:"glacier shoes", b:2500},
+    {g:"Green Djinn", n:"Yaman", i:"gold ring", b:8000}, {g:"Green Djinn", n:"Yaman", i:"lightning boots", b:2300},
+    {g:"Green Djinn", n:"Yaman", i:"lightning robe", b:10000}, {g:"Green Djinn", n:"Yaman", i:"lightning pendant", b:1500},
+    {g:"Green Djinn", n:"Yaman", i:"magma amulet", b:2500}, {g:"Green Djinn", n:"Yaman", i:"magma boots", b:2500},
+    {g:"Green Djinn", n:"Yaman", i:"magma coat", b:10000}, {g:"Green Djinn", n:"Yaman", i:"oriental shoes", b:15000},
+    {g:"Green Djinn", n:"Yaman", i:"platinum amulet", b:2500}, {g:"Green Djinn", n:"Yaman", i:"ruby necklace", b:200},
+    {g:"Green Djinn", n:"Yaman", i:"sacred tree amulet", b:3000}, {g:"Green Djinn", n:"Yaman", i:"scarab amulet", b:200},
+    {g:"Green Djinn", n:"Yaman", i:"silver brooch", b:150}, {g:"Green Djinn", n:"Yaman", i:"vampire slippers", b:4000},
+    {g:"Green Djinn", n:"Yaman", i:"terra amulet", b:2500}, {g:"Green Djinn", n:"Yaman", i:"terra boots", b:2500},
+    {g:"Green Djinn", n:"Yaman", i:"terra mantle", b:10000}, {g:"Green Djinn", n:"Yaman", i:"wolf tooth chain", b:200},
+    {g:"Green Djinn", n:"Yaman", i:"zaoan shoes", b:3000},
+
+    // GREEN DJINN - ALESAR
+    {g:"Green Djinn", n:"Alesar", i:"ancient shield", b:900}, {g:"Green Djinn", n:"Alesar", i:"black shield", b:800},
+    {g:"Green Djinn", n:"Alesar", i:"dark armor", b:400}, {g:"Green Djinn", n:"Alesar", i:"dark helmet", b:250},
+    {g:"Green Djinn", n:"Alesar", i:"frozen shield", b:8000}, {g:"Green Djinn", n:"Alesar", i:"knight armor", b:5000},
+    {g:"Green Djinn", n:"Alesar", i:"knight legs", b:5000}, {g:"Green Djinn", n:"Alesar", i:"strange helmet", b:500},
+    {g:"Green Djinn", n:"Alesar", i:"tower shield", b:8000}, {g:"Green Djinn", n:"Alesar", i:"vampire shield", b:15000},
+    {g:"Green Djinn", n:"Alesar", i:"warrior helmet", b:5000}, {g:"Green Djinn", n:"Alesar", i:"crown armor", b:12000},
+    {g:"Green Djinn", n:"Alesar", i:"crown helmet", b:2500}, {g:"Green Djinn", n:"Alesar", i:"crown legs", b:12000},
+    {g:"Green Djinn", n:"Alesar", i:"crown shield", b:8000}, {g:"Green Djinn", n:"Alesar", i:"crusader helmet", b:6000},
+    {g:"Green Djinn", n:"Alesar", i:"dragon shield", b:4000}, {g:"Green Djinn", n:"Alesar", i:"guardian shield", b:2000},
+    {g:"Green Djinn", n:"Alesar", i:"noble armor", b:900}, {g:"Green Djinn", n:"Alesar", i:"phoenix shield", b:16000},
+    {g:"Green Djinn", n:"Alesar", i:"helmet of the lost", b:2000}, {g:"Green Djinn", n:"Alesar", i:"bandana", b:150},
+    {g:"Green Djinn", n:"Alesar", i:"bone shield", b:80}, {g:"Green Djinn", n:"Alesar", i:"castle shield", b:5000},
+    {g:"Green Djinn", n:"Alesar", i:"crystalline armor", b:14400}, {g:"Green Djinn", n:"Alesar", i:"dark shield", b:400},
+    {g:"Green Djinn", n:"Alesar", i:"devil helmet", b:1000}, {g:"Green Djinn", n:"Alesar", i:"buckle", b:7000},
+    {g:"Green Djinn", n:"Alesar", i:"fur armor", b:5000}, {g:"Green Djinn", n:"Alesar", i:"glacier mask", b:2500},
+    {g:"Green Djinn", n:"Alesar", i:"glacier kilt", b:9000}, {g:"Green Djinn", n:"Alesar", i:"golden armor", b:20000},
+    {g:"Green Djinn", n:"Alesar", i:"grasshopper legs", b:5000}, {g:"Green Djinn", n:"Alesar", i:"haunted mirror piece", b:20000},
+    {g:"Green Djinn", n:"Alesar", i:"crest of the deep seas", b:10000}, {g:"Green Djinn", n:"Alesar", i:"lightning headband", b:2500},
+    {g:"Green Djinn", n:"Alesar", i:"lightning legs", b:9000}, {g:"Green Djinn", n:"Alesar", i:"magma legs", b:9000},
+    {g:"Green Djinn", n:"Alesar", i:"medusa shield", b:9000}, {g:"Green Djinn", n:"Alesar", i:"paladin armor", b:12000},
+    {g:"Green Djinn", n:"Alesar", i:"scarab shield", b:2000}, {g:"Green Djinn", n:"Alesar", i:"skullcracker armor", b:15000},
+    {g:"Green Djinn", n:"Alesar", i:"soulful legs", b:7000}, {g:"Green Djinn", n:"Alesar", i:"terra hood", b:2500},
+    {g:"Green Djinn", n:"Alesar", i:"terra legs", b:9000}, {g:"Green Djinn", n:"Alesar", i:"warriors shield", b:7000},
+    {g:"Green Djinn", n:"Alesar", i:"zaoan armor", b:10000}, {g:"Green Djinn", n:"Alesar", i:"zaoan helmet", b:20000},
+    {g:"Green Djinn", n:"Alesar", i:"zaoan legs", b:6000},
+
+    // RASHID
+    {g:"Rashid", n:"Rashid", i:"basilisk helmet", b:33000}, {g:"Rashid", n:"Rashid", i:"basilisk armor", b:42000},
+    {g:"Rashid", n:"Rashid", i:"basilisk legs", b:36000}, {g:"Rashid", n:"Rashid", i:"basilisk wand", b:39000},
+    {g:"Rashid", n:"Rashid", i:"basilisk bow", b:45000}, {g:"Rashid", n:"Rashid", i:"basilisk dagger", b:30000},
+    {g:"Rashid", n:"Rashid", i:"grave helmet", b:44000}, {g:"Rashid", n:"Rashid", i:"grave armor", b:41000},
+    {g:"Rashid", n:"Rashid", i:"grave legs", b:37000}, {g:"Rashid", n:"Rashid", i:"grave axe", b:43000},
+    {g:"Rashid", n:"Rashid", i:"grave wand", b:32000}, {g:"Rashid", n:"Rashid", i:"grave boots", b:34000},
+    {g:"Rashid", n:"Rashid", i:"grave shield", b:45000}, {g:"Rashid", n:"Rashid", i:"grave sword", b:35000},
+    {g:"Rashid", n:"Rashid", i:"grave maul", b:40000}, {g:"Rashid", n:"Rashid", i:"arboreal helmet", b:31000},
+    {g:"Rashid", n:"Rashid", i:"arboreal shield", b:44000}, {g:"Rashid", n:"Rashid", i:"arboreal legs", b:36000},
+    {g:"Rashid", n:"Rashid", i:"arboreal boots", b:33000}, {g:"Rashid", n:"Rashid", i:"arboreal armor", b:42000},
+    {g:"Rashid", n:"Rashid", i:"arboreal club", b:35000}, {g:"Rashid", n:"Rashid", i:"rift bow", b:45000},
+    {g:"Rashid", n:"Rashid", i:"rift crossbow", b:45000}, {g:"Rashid", n:"Rashid", i:"rift lance", b:30000},
+    {g:"Rashid", n:"Rashid", i:"rift shield", b:50000}, {g:"Rashid", n:"Rashid", i:"berserker", b:30000},
+    {g:"Rashid", n:"Rashid", i:"guardian boots", b:25000}, {g:"Rashid", n:"Rashid", i:"runed sword", b:22000},
+    {g:"Rashid", n:"Rashid", i:"the justice seeker", b:25000}, {g:"Rashid", n:"Rashid", i:"blessed sceptre", b:25000},
+    {g:"Rashid", n:"Rashid", i:"carapace shield", b:24000}, {g:"Rashid", n:"Rashid", i:"depth scutum", b:28000},
+    {g:"Rashid", n:"Rashid", i:"demon shield", b:30000}, {g:"Rashid", n:"Rashid", i:"demonbone amulet", b:50000},
+    {g:"Rashid", n:"Rashid", i:"demonrage sword", b:36000}, {g:"Rashid", n:"Rashid", i:"divine plate", b:50000},
+    {g:"Rashid", n:"Rashid", i:"dragon scale mail", b:40000}, {g:"Rashid", n:"Rashid", i:"dwarven armor", b:30000},
+    {g:"Rashid", n:"Rashid", i:"golden legs", b:30000}, {g:"Rashid", n:"Rashid", i:"hammer of wrath", b:30000},
+    {g:"Rashid", n:"Rashid", i:"heavy mace", b:40000}, {g:"Rashid", n:"Rashid", i:"hive bow", b:25000},
+    {g:"Rashid", n:"Rashid", i:"mycological bow", b:25000}, {g:"Rashid", n:"Rashid", i:"nightmare blade", b:30000},
+    {g:"Rashid", n:"Rashid", i:"pharaoh sword", b:23000}, {g:"Rashid", n:"Rashid", i:"ring of the sky", b:30000},
+    {g:"Rashid", n:"Rashid", i:"ruthless axe", b:40000}, {g:"Rashid", n:"Rashid", i:"shroud of despair", b:35500},
+    {g:"Rashid", n:"Rashid", i:"steel boots", b:30000}, {g:"Rashid", n:"Rashid", i:"twiceslicer", b:25000},
+    {g:"Rashid", n:"Rashid", i:"vile axe", b:30000}, {g:"Rashid", n:"Rashid", i:"skull helmet", b:33500},
+    {g:"Rashid", n:"Rashid", i:"oceanborn leviathan armor", b:50000}, {g:"Rashid", n:"Rashid", i:"magic plate armor", b:90000},
+    {g:"Rashid", n:"Rashid", i:"mastermind shield", b:50000}, {g:"Rashid", n:"Rashid", i:"boots of haste", b:30000},
+    {g:"Rashid", n:"Rashid", i:"royal helmet", b:30000},
+
+    // BLUE DJINN
+    {g:"Blue Djinn", n:"Blue Djinn", i:"angelic axe", b:5000}, {g:"Blue Djinn", n:"Blue Djinn", i:"broadsword", b:500},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"bonebreaker", b:10000}, {g:"Blue Djinn", n:"Blue Djinn", i:"butcher's axe", b:14500},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"dragon hammer", b:2000}, {g:"Blue Djinn", n:"Blue Djinn", i:"dragon lance", b:9000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"fire axe", b:8000}, {g:"Blue Djinn", n:"Blue Djinn", i:"fire sword", b:4000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"giant sword", b:17000}, {g:"Blue Djinn", n:"Blue Djinn", i:"glorious axe", b:2000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"haunted blade", b:7000}, {g:"Blue Djinn", n:"Blue Djinn", i:"ice rapier", b:1000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"icicle bow", b:20000}, {g:"Blue Djinn", n:"Blue Djinn", i:"knight axe", b:2000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"mercenary sword", b:12000}, {g:"Blue Djinn", n:"Blue Djinn", i:"obsidian lance", b:500},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"onyx flail", b:20000}, {g:"Blue Djinn", n:"Blue Djinn", i:"poison dagger", b:50},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"serpent sword", b:900}, {g:"Blue Djinn", n:"Blue Djinn", i:"shadow sceptre", b:8000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"skull staff", b:6000}, {g:"Blue Djinn", n:"Blue Djinn", i:"spike sword", b:1000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"war hammer", b:1200}, {g:"Blue Djinn", n:"Blue Djinn", i:"grim oath", b:5000},
+    {g:"Blue Djinn", n:"Blue Djinn", i:"wraithsong", b:7000}, {g:"Blue Djinn", n:"Blue Djinn", i:"ironbound legacy", b:10000}
+];
+
+function updateBag(itemName, price, npc, delta) {
+    if (!LOOT_BAG[itemName]) {
+        if (delta < 0) return;
+        LOOT_BAG[itemName] = { qty: 0, price: price, npc: npc };
+    }
+    LOOT_BAG[itemName].qty += delta;
+    if (LOOT_BAG[itemName].qty <= 0) delete LOOT_BAG[itemName];
+    renderBag();
+}
+
+function renderBag() {
+    const list = document.getElementById('bagList');
+    const goldDisplay = document.getElementById('totalGold');
+    const countDisplay = document.getElementById('itemCount');
+    list.innerHTML = '';
+    let totalGold = 0, totalItems = 0;
+    const entries = Object.entries(LOOT_BAG);
+    
+    if (entries.length === 0) {
+        list.innerHTML = '<div style="text-align:center; color:var(--text-muted); margin-top:50px;">Bag is empty</div>';
+    } else {
+        entries.forEach(([name, data]) => {
+            totalGold += (data.qty * data.price);
+            totalItems += data.qty;
+            const div = document.createElement('div');
+            div.className = 'bag-item';
+            div.innerHTML = `
+                <div class="item-info"><span class="item-name">${name}</span><span class="item-sub">${data.npc} | ${data.price}gp</span></div>
+                <div class="controls">
+                    <button class="btn-small" onclick="updateBag('${name.replace(/'/g, "\\'")}', 0, '', -1)">-</button>
+                    <span class="qty">${data.qty}</span>
+                    <button class="btn-small" onclick="updateBag('${name.replace(/'/g, "\\'")}', 0, '', 1)">+</button>
+                </div>`;
+            list.appendChild(div);
+        });
+    }
+    goldDisplay.innerText = totalGold.toLocaleString();
+    countDisplay.innerText = totalItems + " items selected";
+}
+
+function resetBag() {
+    if (confirm("Reset the loot bag?")) { LOOT_BAG = {}; renderBag(); }
+}
+
+function renderLibrary() {
+    const term = document.getElementById('searchInput').value.toLowerCase();
+    const container = document.getElementById('libraryContent');
+    container.innerHTML = '';
+    const groups = {};
+    DATA.forEach(item => {
+        if (!groups[item.g]) groups[item.g] = [];
+        if (item.i.toLowerCase().includes(term)) groups[item.g].push(item);
+    });
+
+    for (const [gName, items] of Object.entries(groups)) {
+        if (items.length === 0) continue;
+        const section = document.createElement('div');
+        section.className = 'group-section' + (EXPANDED[gName] || term !== "" ? '' : ' collapsed');
+        section.innerHTML = `
+            <div class="group-header" onclick="EXPANDED['${gName}']=!EXPANDED['${gName}']; renderLibrary();">
+                ${gName} <span>${items.length} items</span>
+            </div>
+            <div class="table-content">
+                <table>
+                    <tbody>
+                        ${items.map(it => `
+                            <tr>
+                                <td style="width: 40px"><button class="btn-add" onclick="updateBag('${it.i.replace(/'/g, "\\'")}', ${it.b || 0}, '${it.n}', 1)">+</button></td>
+                                <td>${it.i}</td>
+                                <td style="text-align:right; color:var(--good); font-weight:bold">${it.b || 0} gp</td>
+                            </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+        container.appendChild(section);
+    }
+}
+
+renderLibrary();
+renderBag();
+</script>
+</body>
+</html>
